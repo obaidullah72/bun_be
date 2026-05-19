@@ -2,6 +2,7 @@ import Product from "../models/Product.js";
 import Shelf from "../models/Shelf.js";
 import { buildShelfSnapshot } from "../utils/shelfSnapshot.js";
 import { logActivity } from "../utils/activityLogger.js";
+import { buildProductCodeQuery } from "../utils/productLookup.js";
 
 async function applyShelfSnapshot(data) {
   if (data.shelf) {
@@ -115,10 +116,8 @@ export async function deleteProduct(req, res, next) {
 
 export async function scanProduct(req, res, next) {
   try {
-    const code = req.params.code;
-    const product = await Product.findOne({
-      $or: [{ sku: code }, { barcode: code }, { qrCodeValue: code }, { _id: code }]
-    })
+    const code = decodeURIComponent(req.params.code).trim();
+    const product = await Product.findOne(buildProductCodeQuery(code))
       .populate("category", "name")
       .populate("shelf", "shelfName rackNumber rowNumber pointName");
     if (!product) return res.status(404).json({ success: false, message: "Product not found" });
