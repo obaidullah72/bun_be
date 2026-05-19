@@ -65,10 +65,10 @@ async function seed() {
     ]);
 
     const users = await User.insertMany([
-      { name: "Admin User", email: "admin@example.com", password: await hashPassword("Admin123!"), role: "Admin" },
-      { name: "Manager User", email: "manager@example.com", password: await hashPassword("Manager123!"), role: "Manager" },
-      { name: "Staff User", email: "staff@example.com", password: await hashPassword("Staff123!"), role: "Staff" },
-      { name: "Cashier User", email: "cashier@example.com", password: await hashPassword("Cashier123!"), role: "Cashier" }
+      { name: "Admin User", email: "admin@gmail.com", password: await hashPassword("1234567a-"), role: "Admin" },
+      { name: "Manager User", email: "manager@gmail.com", password: await hashPassword("1234567a-"), role: "Manager" },
+      { name: "Staff User", email: "staff@gmail.com", password: await hashPassword("1234567a-"), role: "Staff" },
+      { name: "Cashier User", email: "cashier@gmail.com", password: await hashPassword("1234567a-"), role: "Cashier" }
     ]);
 
     const categories = await Category.insertMany(categoriesData);
@@ -182,10 +182,10 @@ async function seed() {
 
     console.log("\nSeed completed successfully!");
     console.log("Users:");
-    console.log("  admin@example.com / Admin123!");
-    console.log("  manager@example.com / Manager123!");
-    console.log("  staff@example.com / Staff123!");
-    console.log("  cashier@example.com / Cashier123!");
+    console.log("  admin@gmail.com / Admin123!");
+    console.log("  manager@gmail.com / Manager123!");
+    console.log("  staff@gmail.com / Staff123!");
+    console.log("  cashier@gmail.com / Cashier123!");
     console.log(`\nCreated: ${categories.length} categories, ${suppliers.length} suppliers, ${shelves.length} shelves, ${createdProducts.length} products`);
 
     await mongoose.disconnect();
