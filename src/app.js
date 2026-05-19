@@ -7,7 +7,7 @@ import cookieParser from "cookie-parser";
 import path from "path";
 import fs from "fs";
 
-import { env } from "./config/env.js";
+import { env, isAllowedCorsOrigin } from "./config/env.js";
 import { apiLimiter } from "./middlewares/rateLimit.middleware.js";
 import { errorMiddleware } from "./middlewares/error.middleware.js";
 
@@ -34,12 +34,23 @@ if (!fs.existsSync(uploadDir)) {
 
 app.use(
   cors({
-    origin: env.CORS_ORIGIN,
-    credentials: true
+    origin: function (origin, callback) {
+      if (isAllowedCorsOrigin(origin)) {
+        return callback(null, origin || true);
+      }
+      callback(null, false);
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"]
   })
 );
 
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" }
+  })
+);
 app.use(compression());
 app.use(cookieParser());
 app.use(express.json({ limit: "10mb" }));
