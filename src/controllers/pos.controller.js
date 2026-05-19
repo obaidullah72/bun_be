@@ -2,6 +2,12 @@ import Product from "../models/Product.js";
 import SalesOrder from "../models/SalesOrder.js";
 import { generateInvoiceNumber } from "../utils/invoice.js";
 import { logActivity } from "../utils/activityLogger.js";
+import {
+  createRoleNotification,
+  createUserNotification,
+  checkStockAndNotify
+} from "../services/notification.service.js";
+import { generateReceiptPdf } from "../utils/pdfGenerator.js";
 
 export async function createSale(req, res, next) {
   try {
@@ -59,10 +65,33 @@ export async function createSale(req, res, next) {
     });
 
     for (const item of orderItems) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { stockQuantity: -item.quantity }
-      });
+      const updated = await Product.findByIdAndUpdate(
+        item.product,
+        { $inc: { stockQuantity: -item.quantity } },
+        { new: true }
+      );
+      if (updated) await checkStockAndNotify(updated, req.user._id);
     }
+
+    await createRoleNotification(["Admin", "Manager"], {
+      title: "Sale Completed",
+      message: `POS sale ${invoiceNumber} completed - Total: ${total}`,
+      type: "success",
+      module: "pos",
+      priority: "low",
+      actionUrl: `/pos/receipt/${sale._id}`,
+      metadata: { saleId: String(sale._id), invoiceNumber },
+      createdBy: req.user._id
+    });
+    await createUserNotification([req.user._id], {
+      title: "Your Sale Completed",
+      message: `Sale ${invoiceNumber} - ${total}`,
+      type: "success",
+      module: "sales",
+      actionUrl: `/pos/receipt/${sale._id}`,
+      metadata: { saleId: String(sale._id), cashierId: String(req.user._id) },
+      createdBy: req.user._id
+    });
 
     await logActivity({
       user: req.user,
@@ -74,8 +103,8 @@ export async function createSale(req, res, next) {
     });
 
     const populated = await SalesOrder.findById(sale._id)
-      .populate("items.product", "name sku sellingPrice")
-      .populate("createdBy", "name");
+      .populate("items.product", "name sku sellingPrice barcode unit")
+      .populate("createdBy", "name email");
 
     res.status(201).json({ success: true, message: "Sale completed", data: populated });
   } catch (error) {
@@ -110,7 +139,7 @@ export async function getSaleById(req, res, next) {
     const filter = { _id: req.params.id };
     if (req.user.role === "Cashier") filter.createdBy = req.user._id;
     const sale = await SalesOrder.findOne(filter)
-      .populate("items.product", "name sku sellingPrice unit")
+      .populate("items.product", "name sku sellingPrice unit barcode")
       .populate("createdBy", "name email");
     if (!sale) return res.status(404).json({ success: false, message: "Sale not found" });
     res.json({ success: true, data: sale });
@@ -135,4 +164,18 @@ export async function scanProduct(req, res, next) {
 
 export async function getReceipt(req, res, next) {
   return getSaleById(req, res, next);
+}
+
+export async function getReceiptPdf(req, res, next) {
+  try {
+    const filter = { _id: req.params.id };
+    if (req.user.role === "Cashier") filter.createdBy = req.user._id;
+    const sale = await SalesOrder.findOne(filter)
+      .populate("items.product", "name sku")
+      .populate("createdBy", "name");
+    if (!sale) return res.status(404).json({ success: false, message: "Sale not found" });
+    await generateReceiptPdf(res, sale, `receipt-${sale.invoiceNumber}.pdf`);
+  } catch (error) {
+    next(error);
+  }
 }

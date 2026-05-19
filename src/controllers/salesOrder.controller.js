@@ -1,4 +1,5 @@
 import SalesOrder from "../models/SalesOrder.js";
+import { generateSalesOrderPdf } from "../utils/pdfGenerator.js";
 
 export async function getSalesOrders(req, res, next) {
   try {
@@ -19,8 +20,8 @@ export async function getSalesOrderById(req, res, next) {
     const filter = { _id: req.params.id };
     if (req.user.role === "Cashier") filter.createdBy = req.user._id;
     const order = await SalesOrder.findOne(filter)
-      .populate("items.product", "name sku")
-      .populate("createdBy", "name");
+      .populate("items.product", "name sku barcode")
+      .populate("createdBy", "name email");
     if (!order) return res.status(404).json({ success: false, message: "Sales order not found" });
     res.json({ success: true, data: order });
   } catch (error) {
@@ -70,6 +71,18 @@ export async function deleteSalesOrder(req, res, next) {
     const order = await SalesOrder.findByIdAndDelete(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: "Sales order not found" });
     res.json({ success: true, message: "Sales order deleted" });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getSalesOrderPdf(req, res, next) {
+  try {
+    const order = await SalesOrder.findById(req.params.id)
+      .populate("items.product", "name sku")
+      .populate("createdBy", "name");
+    if (!order) return res.status(404).json({ success: false, message: "Sales order not found" });
+    generateSalesOrderPdf(res, order, req.user.name, `sales-order-${order.invoiceNumber}.pdf`);
   } catch (error) {
     next(error);
   }

@@ -9,6 +9,7 @@ import PurchaseOrder from "../models/PurchaseOrder.js";
 import SalesOrder from "../models/SalesOrder.js";
 import InventoryAdjustment from "../models/InventoryAdjustment.js";
 import ActivityLog from "../models/ActivityLog.js";
+import Notification from "../models/Notification.js";
 import { hashPassword } from "../utils/password.js";
 import { buildShelfSnapshot } from "../utils/shelfSnapshot.js";
 
@@ -61,7 +62,8 @@ async function seed() {
       PurchaseOrder.deleteMany(),
       SalesOrder.deleteMany(),
       InventoryAdjustment.deleteMany(),
-      ActivityLog.deleteMany()
+      ActivityLog.deleteMany(),
+      Notification.deleteMany()
     ]);
 
     const users = await User.insertMany([
@@ -92,8 +94,8 @@ async function seed() {
         ...snap,
         purchasePrice: 50 + i * 10,
         sellingPrice: 80 + i * 15,
-        stockQuantity: 5 + (i % 20),
-        minStockLevel: 3 + (i % 5),
+        stockQuantity: i < 3 ? 0 : i < 8 ? 2 : 5 + (i % 20),
+        minStockLevel: i < 8 ? 5 : 3 + (i % 5),
         unit: ["pcs", "kg", "liter", "box", "pack"][i % 5],
         batchNumber: `BATCH-${i + 1}`,
         isActive: true
@@ -179,6 +181,64 @@ async function seed() {
       { user: users[1]._id, action: "create", module: "products", description: "Products batch created" },
       { user: users[3]._id, action: "create", module: "pos", description: "Sample POS sale created" }
     ]);
+
+    const lowStockProducts = createdProducts.filter(function (p) {
+      return p.stockQuantity > 0 && p.stockQuantity <= p.minStockLevel;
+    });
+    const outOfStockProducts = createdProducts.filter(function (p) {
+      return p.stockQuantity === 0;
+    });
+
+    const notifications = [
+      {
+        title: "Out of Stock",
+        message: `${outOfStockProducts[0]?.name || "Product"} is out of stock`,
+        type: "danger",
+        module: "inventory",
+        priority: "critical",
+        targetRoles: ["Admin", "Manager", "Staff"],
+        actionUrl: `/products/${outOfStockProducts[0]?._id}`,
+        metadata: { productId: String(outOfStockProducts[0]?._id), alertType: "out_of_stock" },
+        createdBy: users[0]._id
+      },
+      {
+        title: "Low Stock Warning",
+        message: `${lowStockProducts[0]?.name || "Product"} is running low`,
+        type: "warning",
+        module: "inventory",
+        priority: "high",
+        targetRoles: ["Admin", "Manager", "Staff"],
+        actionUrl: `/products/${lowStockProducts[0]?._id}`,
+        metadata: { productId: String(lowStockProducts[0]?._id), alertType: "low_stock" },
+        createdBy: users[1]._id
+      },
+      {
+        title: "Sale Completed",
+        message: "Sample POS sale INV-SEED-0001 completed",
+        type: "success",
+        module: "pos",
+        targetRoles: ["Admin", "Manager", "Cashier"],
+        actionUrl: "/sales-orders",
+        createdBy: users[3]._id
+      },
+      {
+        title: "Purchase Order Received",
+        message: "Purchase order received and stock updated",
+        type: "success",
+        module: "purchase",
+        targetRoles: ["Admin", "Manager"],
+        createdBy: users[1]._id
+      },
+      {
+        title: "Inventory PDF report generated",
+        message: "Low stock PDF report generated",
+        type: "info",
+        module: "report",
+        targetRoles: ["Admin", "Manager"],
+        createdBy: users[0]._id
+      }
+    ];
+    await Notification.insertMany(notifications);
 
     console.log("\nSeed completed successfully!");
     console.log("Users:");

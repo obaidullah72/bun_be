@@ -1,6 +1,11 @@
 import PurchaseOrder from "../models/PurchaseOrder.js";
 import Product from "../models/Product.js";
 import { logActivity } from "../utils/activityLogger.js";
+import {
+  createRoleNotification,
+  checkStockAndNotify
+} from "../services/notification.service.js";
+import { generatePurchaseOrderPdf } from "../utils/pdfGenerator.js";
 
 function calcTotals(items, tax = 0) {
   const subtotal = items.reduce(function (sum, i) {
@@ -51,6 +56,14 @@ export async function createPurchaseOrder(req, res, next) {
       createdBy: req.user._id
     });
     const populated = await PurchaseOrder.findById(order._id).populate("supplier", "name");
+    await createRoleNotification(["Admin", "Manager"], {
+      title: "Purchase Order Created",
+      message: `New purchase order from ${populated.supplier?.name || "supplier"}`,
+      type: "info",
+      module: "purchase",
+      actionUrl: `/purchase-orders/${order._id}`,
+      createdBy: req.user._id
+    });
     res.status(201).json({ success: true, message: "Purchase order created", data: populated });
   } catch (error) {
     next(error);
@@ -88,7 +101,26 @@ export async function deletePurchaseOrder(req, res, next) {
       return res.status(400).json({ success: false, message: "Cannot delete received order" });
     }
     await order.deleteOne();
+    await createRoleNotification(["Admin", "Manager"], {
+      title: "Purchase Order Cancelled",
+      message: "Purchase order was cancelled/deleted",
+      type: "warning",
+      module: "purchase",
+      createdBy: req.user._id
+    });
     res.json({ success: true, message: "Purchase order deleted" });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getPurchaseOrderPdf(req, res, next) {
+  try {
+    const order = await PurchaseOrder.findById(req.params.id)
+      .populate("supplier")
+      .populate("items.product", "name sku");
+    if (!order) return res.status(404).json({ success: false, message: "Purchase order not found" });
+    generatePurchaseOrderPdf(res, order, req.user.name, `purchase-order-${req.params.id}.pdf`);
   } catch (error) {
     next(error);
   }
@@ -102,13 +134,36 @@ export async function receivePurchaseOrder(req, res, next) {
       return res.status(400).json({ success: false, message: "Order already received" });
     }
     for (const item of order.items) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { stockQuantity: item.quantity }
-      });
+      const updated = await Product.findByIdAndUpdate(
+        item.product,
+        { $inc: { stockQuantity: item.quantity } },
+        { new: true }
+      );
+      if (updated) {
+        await checkStockAndNotify(updated, req.user._id);
+        await createRoleNotification(["Admin", "Manager", "Staff"], {
+          title: "Product Restocked",
+          message: `${updated.name} restocked +${item.quantity} from purchase order`,
+          type: "success",
+          module: "inventory",
+          actionUrl: `/products/${updated._id}`,
+          metadata: { productId: String(updated._id) },
+          createdBy: req.user._id
+        });
+      }
     }
     order.status = "received";
     order.receivedDate = new Date();
     await order.save();
+    await createRoleNotification(["Admin", "Manager"], {
+      title: "Purchase Order Received",
+      message: `Purchase order received - stock updated`,
+      type: "success",
+      module: "purchase",
+      priority: "medium",
+      actionUrl: `/purchase-orders/${order._id}`,
+      createdBy: req.user._id
+    });
     await logActivity({
       user: req.user,
       action: "receive",

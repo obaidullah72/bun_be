@@ -4,6 +4,9 @@ import Supplier from "../models/Supplier.js";
 import SalesOrder from "../models/SalesOrder.js";
 import PurchaseOrder from "../models/PurchaseOrder.js";
 import ActivityLog from "../models/ActivityLog.js";
+import Notification from "../models/Notification.js";
+import { getAlertSummary } from "../services/alert.service.js";
+import { buildUserNotificationFilter, isReadForUser } from "../services/notification.service.js";
 
 export async function getStats(req, res, next) {
   try {
@@ -29,6 +32,15 @@ export async function getStats(req, res, next) {
         ])
       ]);
 
+    const alertSummary = await getAlertSummary();
+    const notifFilter = buildUserNotificationFilter(req.user);
+    const recentNotifications = await Notification.find(notifFilter)
+      .sort({ createdAt: -1 })
+      .limit(8);
+    const unreadNotifications = recentNotifications.filter(function (n) {
+      return !isReadForUser(n, req.user._id);
+    });
+
     res.json({
       success: true,
       data: {
@@ -40,7 +52,18 @@ export async function getStats(req, res, next) {
         totalSales,
         todayRevenue: todaySales[0]?.total || 0,
         todaySalesCount: todaySales[0]?.count || 0,
-        totalPurchaseOrders: await PurchaseOrder.countDocuments()
+        totalPurchaseOrders: await PurchaseOrder.countDocuments(),
+        alertSummary: {
+          warningCount: alertSummary.warningCount,
+          criticalCount: alertSummary.criticalCount,
+          totalAlerts: alertSummary.totalAlerts
+        },
+        recentNotifications: recentNotifications.map(function (n) {
+          const obj = n.toObject();
+          obj.isReadForUser = isReadForUser(n, req.user._id);
+          return obj;
+        }),
+        unreadNotificationCount: unreadNotifications.length
       }
     });
   } catch (error) {

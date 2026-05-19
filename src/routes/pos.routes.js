@@ -4,7 +4,8 @@ import {
   getTodaySales,
   getSaleById,
   scanProduct,
-  getReceipt
+  getReceipt,
+  getReceiptPdf
 } from "../controllers/pos.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { allowRoles } from "../middlewares/role.middleware.js";
@@ -20,5 +21,6 @@ router.get("/sales/today", getTodaySales);
 router.get("/sales/:id", getSaleById);
 router.post("/scan", scanProduct);
 router.get("/receipt/:id", getReceipt);
+router.get("/receipt/:id/pdf", getReceiptPdf);
 
 export default router;

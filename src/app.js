@@ -24,6 +24,8 @@ import inventoryRoutes from "./routes/inventory.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import reportRoutes from "./routes/report.routes.js";
 import activityLogRoutes from "./routes/activityLog.routes.js";
+import notificationRoutes from "./routes/notification.routes.js";
+import alertRoutes from "./routes/alert.routes.js";
 
 const app = express();
 
@@ -80,6 +82,8 @@ app.use("/api/inventory", inventoryRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/activity-logs", activityLogRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/alerts", alertRoutes);
 
 app.use(function (req, res) {
   res.status(404).json({ success: false, message: "Route not found" });

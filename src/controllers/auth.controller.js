@@ -8,6 +8,7 @@ import {
 } from "../utils/jwt.js";
 import { logActivity } from "../utils/activityLogger.js";
 import { env } from "../config/env.js";
+import { createRoleNotification } from "../services/notification.service.js";
 
 export async function register(req, res, next) {
   try {
@@ -56,6 +57,14 @@ export async function login(req, res, next) {
       module: "auth",
       description: `${user.name} logged in`,
       ipAddress: req.ip
+    });
+    await createRoleNotification(["Admin"], {
+      title: "User Login",
+      message: `${user.name} (${user.role}) logged in`,
+      type: "info",
+      module: "system",
+      priority: "low",
+      createdBy: user._id
     });
     res.json({
       success: true,

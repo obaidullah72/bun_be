@@ -4,7 +4,8 @@ import {
   getUserById,
   createUser,
   updateUser,
-  deleteUser
+  deleteUser,
+  getUserActivityLogs
 } from "../controllers/user.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { allowRoles } from "../middlewares/role.middleware.js";
@@ -16,6 +17,7 @@ const router = Router();
 router.use(authMiddleware, allowRoles("Admin"));
 
 router.get("/", getUsers);
+router.get("/:id/activity-logs", getUserActivityLogs);
 router.get("/:id", getUserById);
 router.post("/", validate(createUserSchema), createUser);
 router.put("/:id", validate(updateUserSchema), updateUser);
