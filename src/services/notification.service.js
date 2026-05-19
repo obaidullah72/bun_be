@@ -78,7 +78,7 @@ export async function markAllAsRead(user) {
   const filter = buildUserNotificationFilter(user);
   const notifications = await Notification.find({
     ...filter,
-    readBy: { $ne: user._id }
+    readBy: { $nin: [user._id] }
   });
   await Promise.all(
     notifications.map(async function (n) {
