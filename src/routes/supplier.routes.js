@@ -1,19 +1,24 @@
-import express from "express";
+import { Router } from "express";
 import {
+  getSuppliers,
+  getSupplierById,
   createSupplier,
-  getSuppliers
+  updateSupplier,
+  deleteSupplier
 } from "../controllers/supplier.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { allowRoles } from "../middlewares/role.middleware.js";
+import { validate } from "../middlewares/validate.middleware.js";
+import { supplierSchema } from "../validators/supplier.validator.js";
 
-const router = express.Router();
+const router = Router();
 
-router.get("/", authMiddleware, getSuppliers);
-router.post(
-  "/",
-  authMiddleware,
-  allowRoles("Admin", "Manager"),
-  createSupplier
-);
+router.use(authMiddleware);
+
+router.get("/", allowRoles("Admin", "Manager", "Staff"), getSuppliers);
+router.get("/:id", allowRoles("Admin", "Manager", "Staff"), getSupplierById);
+router.post("/", allowRoles("Admin", "Manager"), validate(supplierSchema), createSupplier);
+router.put("/:id", allowRoles("Admin", "Manager"), validate(supplierSchema), updateSupplier);
+router.delete("/:id", allowRoles("Admin", "Manager"), deleteSupplier);
 
 export default router;

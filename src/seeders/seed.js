@@ -5,112 +5,188 @@ import Category from "../models/Category.js";
 import Supplier from "../models/Supplier.js";
 import Shelf from "../models/Shelf.js";
 import Product from "../models/Product.js";
+import PurchaseOrder from "../models/PurchaseOrder.js";
+import SalesOrder from "../models/SalesOrder.js";
+import InventoryAdjustment from "../models/InventoryAdjustment.js";
+import ActivityLog from "../models/ActivityLog.js";
 import { hashPassword } from "../utils/password.js";
+import { buildShelfSnapshot } from "../utils/shelfSnapshot.js";
+
+const categoriesData = [
+  { name: "Groceries", description: "Daily grocery items" },
+  { name: "Beverages", description: "Drinks and juices" },
+  { name: "Snacks", description: "Packaged snacks" },
+  { name: "Dairy", description: "Milk and dairy products" },
+  { name: "Household", description: "Cleaning and household" }
+];
+
+const suppliersData = [
+  { name: "Fresh Foods Ltd", contactPerson: "Ali Khan", email: "ali@freshfoods.com", phone: "03001111111" },
+  { name: "Metro Wholesale", contactPerson: "Sara Ahmed", email: "sara@metro.com", phone: "03002222222" },
+  { name: "City Distributors", contactPerson: "Omar", email: "omar@city.com", phone: "03003333333" },
+  { name: "Quick Supply Co", contactPerson: "Fatima", email: "fatima@quick.com", phone: "03004444444" },
+  { name: "Prime Traders", contactPerson: "Hassan", email: "hassan@prime.com", phone: "03005555555" }
+];
+
+const shelvesData = [
+  { shelfName: "Shelf A", shelfCode: "A-001", zone: "Front", rackNumber: "Rack 1", rowNumber: "Row 1", columnNumber: "Col 1", pointName: "Point 1" },
+  { shelfName: "Shelf B", shelfCode: "B-001", zone: "Front", rackNumber: "Rack 1", rowNumber: "Row 2", columnNumber: "Col 1", pointName: "Point 2" },
+  { shelfName: "Shelf C", shelfCode: "C-001", zone: "Middle", rackNumber: "Rack 2", rowNumber: "Row 1", columnNumber: "Col 2", pointName: "Point 3" },
+  { shelfName: "Cold Storage", shelfCode: "CS-001", zone: "Back", rackNumber: "Rack 3", rowNumber: "Row 1", columnNumber: "Col 1", pointName: "Point 1" },
+  { shelfName: "Freezer Zone", shelfCode: "FZ-001", zone: "Back", rackNumber: "Rack 3", rowNumber: "Row 2", columnNumber: "Col 1", pointName: "Point 2" },
+  { shelfName: "Bulk Storage", shelfCode: "BS-001", zone: "Warehouse", rackNumber: "Rack 4", rowNumber: "Row 1", columnNumber: "Col 1", pointName: "Point 1" },
+  { shelfName: "Checkout Display", shelfCode: "CD-001", zone: "Front", rackNumber: "Rack 5", rowNumber: "Row 1", columnNumber: "Col 1", pointName: "Point 1" },
+  { shelfName: "Seasonal Items", shelfCode: "SI-001", zone: "Top", rackNumber: "Rack 6", rowNumber: "Row 1", columnNumber: "Col 1", pointName: "Point 1" }
+];
+
+const productNames = [
+  "Milk Pack 1L", "Rice Bag 5kg", "Cooking Oil 1L", "Sugar 1kg", "Salt 500g",
+  "Tea Pack", "Coffee Jar", "Biscuits Pack", "Chips Bag", "Chocolate Bar",
+  "Orange Juice", "Cola Bottle", "Mineral Water", "Yogurt Cup", "Cheese Block",
+  "Bread Loaf", "Eggs Tray", "Butter Pack", "Tomato Ketchup", "Dish Soap",
+  "Laundry Detergent", "Toilet Paper", "Shampoo Bottle", "Toothpaste", "Hand Sanitizer"
+];
 
 async function seed() {
   try {
     await mongoose.connect(env.MONGO_URI);
+    console.log("Connected to MongoDB");
 
-    await User.deleteMany();
-    await Category.deleteMany();
-    await Supplier.deleteMany();
-    await Shelf.deleteMany();
-    await Product.deleteMany();
+    await Promise.all([
+      User.deleteMany(),
+      Category.deleteMany(),
+      Supplier.deleteMany(),
+      Shelf.deleteMany(),
+      Product.deleteMany(),
+      PurchaseOrder.deleteMany(),
+      SalesOrder.deleteMany(),
+      InventoryAdjustment.deleteMany(),
+      ActivityLog.deleteMany()
+    ]);
 
     const users = await User.insertMany([
-      {
-        name: "Admin User",
-        email: "admin@example.com",
-        password: await hashPassword("Admin123!"),
-        role: "Admin"
-      },
-      {
-        name: "Manager User",
-        email: "manager@example.com",
-        password: await hashPassword("Manager123!"),
-        role: "Manager"
-      },
-      {
-        name: "Staff User",
-        email: "staff@example.com",
-        password: await hashPassword("Staff123!"),
-        role: "Staff"
-      },
-      {
-        name: "Cashier User",
-        email: "cashier@example.com",
-        password: await hashPassword("Cashier123!"),
-        role: "Cashier"
-      }
+      { name: "Admin User", email: "admin@example.com", password: await hashPassword("Admin123!"), role: "Admin" },
+      { name: "Manager User", email: "manager@example.com", password: await hashPassword("Manager123!"), role: "Manager" },
+      { name: "Staff User", email: "staff@example.com", password: await hashPassword("Staff123!"), role: "Staff" },
+      { name: "Cashier User", email: "cashier@example.com", password: await hashPassword("Cashier123!"), role: "Cashier" }
     ]);
 
-    const categories = await Category.insertMany([
-      { name: "Groceries" },
-      { name: "Beverages" },
-      { name: "Snacks" }
-    ]);
+    const categories = await Category.insertMany(categoriesData);
+    const suppliers = await Supplier.insertMany(suppliersData);
+    const shelves = await Shelf.insertMany(shelvesData);
 
-    const suppliers = await Supplier.insertMany([
-      { name: "Local Supplier", phone: "03000000000" },
-      { name: "Wholesale Market", phone: "03111111111" }
-    ]);
+    const products = [];
+    for (let i = 0; i < 25; i++) {
+      const shelf = shelves[i % shelves.length];
+      const snap = buildShelfSnapshot(shelf);
+      const sku = `SKU-${String(i + 1).padStart(3, "0")}`;
+      products.push({
+        name: productNames[i],
+        sku,
+        barcode: `${1000000000 + i}`,
+        qrCodeValue: sku,
+        description: `${productNames[i]} description`,
+        category: categories[i % categories.length]._id,
+        supplier: suppliers[i % suppliers.length]._id,
+        shelf: shelf._id,
+        ...snap,
+        purchasePrice: 50 + i * 10,
+        sellingPrice: 80 + i * 15,
+        stockQuantity: 5 + (i % 20),
+        minStockLevel: 3 + (i % 5),
+        unit: ["pcs", "kg", "liter", "box", "pack"][i % 5],
+        batchNumber: `BATCH-${i + 1}`,
+        isActive: true
+      });
+    }
+    const createdProducts = await Product.insertMany(products);
 
-    const shelves = await Shelf.insertMany([
+    const poItems = createdProducts.slice(0, 5).map(function (p, idx) {
+      return { product: p._id, quantity: 10, unitPrice: p.purchasePrice, total: 10 * p.purchasePrice };
+    });
+    const poSubtotal = poItems.reduce(function (s, i) { return s + i.total; }, 0);
+    await PurchaseOrder.insertMany([
       {
-        shelfName: "Shelf A",
-        shelfCode: "A-001",
-        zone: "Front",
-        rackNumber: "Rack 1",
-        rowNumber: "Row 1",
-        pointName: "Point 1"
-      },
-      {
-        shelfName: "Cold Storage",
-        shelfCode: "CS-001",
-        zone: "Back",
-        rackNumber: "Rack 2",
-        rowNumber: "Row 1",
-        pointName: "Point 2"
-      }
-    ]);
-
-    await Product.insertMany([
-      {
-        name: "Milk Pack",
-        sku: "SKU-001",
-        barcode: "111222333",
-        qrCodeValue: "SKU-001",
-        category: categories[1]._id,
         supplier: suppliers[0]._id,
-        shelf: shelves[1]._id,
-        shelfNameSnapshot: "Cold Storage",
-        shelfPointSnapshot: "Rack 2 - Row 1 - Point 2",
-        purchasePrice: 180,
-        sellingPrice: 220,
-        stockQuantity: 20,
-        minStockLevel: 5,
-        unit: "pcs"
+        items: poItems,
+        subtotal: poSubtotal,
+        tax: 0,
+        total: poSubtotal,
+        status: "received",
+        receivedDate: new Date(),
+        createdBy: users[1]._id
       },
       {
-        name: "Rice Bag",
-        sku: "SKU-002",
-        barcode: "444555666",
-        qrCodeValue: "SKU-002",
-        category: categories[0]._id,
         supplier: suppliers[1]._id,
-        shelf: shelves[0]._id,
-        shelfNameSnapshot: "Shelf A",
-        shelfPointSnapshot: "Rack 1 - Row 1 - Point 1",
-        purchasePrice: 1200,
-        sellingPrice: 1500,
-        stockQuantity: 8,
-        minStockLevel: 3,
-        unit: "pack"
+        items: poItems.slice(0, 3),
+        subtotal: poItems.slice(0, 3).reduce(function (s, i) { return s + i.total; }, 0),
+        tax: 0,
+        total: poItems.slice(0, 3).reduce(function (s, i) { return s + i.total; }, 0),
+        status: "ordered",
+        createdBy: users[1]._id
       }
     ]);
 
-    console.log("Seed completed");
-    console.log("Admin: admin@example.com / Admin123!");
+    const saleItems = createdProducts.slice(0, 3).map(function (p) {
+      return {
+        product: p._id,
+        quantity: 2,
+        unitPrice: p.sellingPrice,
+        discount: 0,
+        total: 2 * p.sellingPrice
+      };
+    });
+    const saleSubtotal = saleItems.reduce(function (s, i) { return s + i.total; }, 0);
+    await SalesOrder.create({
+      invoiceNumber: "INV-SEED-0001",
+      customerName: "Walk-in Customer",
+      items: saleItems,
+      subtotal: saleSubtotal,
+      tax: 0,
+      discount: 0,
+      total: saleSubtotal,
+      paymentMethod: "Cash",
+      paidAmount: saleSubtotal,
+      changeAmount: 0,
+      paymentStatus: "paid",
+      status: "completed",
+      createdBy: users[3]._id
+    });
+
+    await InventoryAdjustment.insertMany([
+      {
+        product: createdProducts[0]._id,
+        type: "increase",
+        quantity: 5,
+        reason: "Initial stock correction",
+        previousStock: createdProducts[0].stockQuantity,
+        newStock: createdProducts[0].stockQuantity + 5,
+        adjustedBy: users[2]._id
+      },
+      {
+        product: createdProducts[1]._id,
+        type: "damage",
+        quantity: 1,
+        reason: "Damaged packaging",
+        previousStock: createdProducts[1].stockQuantity,
+        newStock: Math.max(0, createdProducts[1].stockQuantity - 1),
+        adjustedBy: users[2]._id
+      }
+    ]);
+
+    await ActivityLog.insertMany([
+      { user: users[0]._id, action: "seed", module: "system", description: "Database seeded" },
+      { user: users[1]._id, action: "create", module: "products", description: "Products batch created" },
+      { user: users[3]._id, action: "create", module: "pos", description: "Sample POS sale created" }
+    ]);
+
+    console.log("\nSeed completed successfully!");
+    console.log("Users:");
+    console.log("  admin@example.com / Admin123!");
+    console.log("  manager@example.com / Manager123!");
+    console.log("  staff@example.com / Staff123!");
+    console.log("  cashier@example.com / Cashier123!");
+    console.log(`\nCreated: ${categories.length} categories, ${suppliers.length} suppliers, ${shelves.length} shelves, ${createdProducts.length} products`);
 
     await mongoose.disconnect();
     process.exit(0);

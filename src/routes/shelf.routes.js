@@ -1,22 +1,26 @@
-import express from "express";
+import { Router } from "express";
 import {
+  getShelves,
+  getShelfById,
   createShelf,
-  getShelfProducts,
-  getShelves
+  updateShelf,
+  deleteShelf,
+  getShelfProducts
 } from "../controllers/shelf.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { allowRoles } from "../middlewares/role.middleware.js";
+import { validate } from "../middlewares/validate.middleware.js";
+import { shelfSchema } from "../validators/shelf.validator.js";
 
-const router = express.Router();
+const router = Router();
 
-router.get("/", authMiddleware, getShelves);
-router.get("/:id/products", authMiddleware, getShelfProducts);
+router.use(authMiddleware);
 
-router.post(
-  "/",
-  authMiddleware,
-  allowRoles("Admin", "Manager"),
-  createShelf
-);
+router.get("/", allowRoles("Admin", "Manager", "Staff"), getShelves);
+router.get("/:id/products", allowRoles("Admin", "Manager", "Staff"), getShelfProducts);
+router.get("/:id", allowRoles("Admin", "Manager", "Staff"), getShelfById);
+router.post("/", allowRoles("Admin", "Manager"), validate(shelfSchema), createShelf);
+router.put("/:id", allowRoles("Admin", "Manager"), validate(shelfSchema), updateShelf);
+router.delete("/:id", allowRoles("Admin", "Manager"), deleteShelf);
 
 export default router;

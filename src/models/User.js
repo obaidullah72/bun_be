@@ -2,11 +2,7 @@ import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
   {
-    name: {
-      type: String,
-      required: true,
-      trim: true
-    },
+    name: { type: String, required: true, trim: true },
     email: {
       type: String,
       required: true,
@@ -14,41 +10,24 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true
     },
-    password: {
-      type: String,
-      required: true,
-      select: false
-    },
+    password: { type: String, required: true, select: false },
     role: {
       type: String,
       enum: ["Admin", "Manager", "Staff", "Cashier"],
       default: "Staff"
     },
-    avatar: {
-      type: String,
-      default: ""
-    },
-    phone: {
-      type: String,
-      default: ""
-    },
-    isActive: {
-      type: Boolean,
-      default: true
-    },
+    avatar: { type: String, default: "" },
+    phone: { type: String, default: "" },
+    isActive: { type: Boolean, default: true },
     refreshTokens: [
       {
         token: String,
-        createdAt: {
-          type: Date,
-          default: Date.now
-        }
+        createdAt: { type: Date, default: Date.now }
       }
     ],
-    lastLogin: {
-      type: Date,
-      default: null
-    }
+    lastLogin: { type: Date, default: null },
+    passwordResetToken: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false }
   },
   { timestamps: true }
 );

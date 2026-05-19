@@ -1,6 +1,5 @@
 {
   "name": "backend",
-  "module": "index.ts",
   "type": "module",
   "private": true,
   "main": "src/server.js",
@@ -12,13 +11,8 @@
     "format": "prettier --write ."
   },
   "devDependencies": {
-    "@types/bun": "latest",
     "eslint": "^10.4.0",
-    "nodemon": "^3.1.14",
     "prettier": "^3.8.3"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

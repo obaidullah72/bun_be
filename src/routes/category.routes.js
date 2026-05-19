@@ -1,19 +1,24 @@
-import express from "express";
+import { Router } from "express";
 import {
+  getCategories,
+  getCategoryById,
   createCategory,
-  getCategories
+  updateCategory,
+  deleteCategory
 } from "../controllers/category.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { allowRoles } from "../middlewares/role.middleware.js";
+import { validate } from "../middlewares/validate.middleware.js";
+import { categorySchema } from "../validators/category.validator.js";
 
-const router = express.Router();
+const router = Router();
 
-router.get("/", authMiddleware, getCategories);
-router.post(
-  "/",
-  authMiddleware,
-  allowRoles("Admin", "Manager"),
-  createCategory
-);
+router.use(authMiddleware);
+
+router.get("/", allowRoles("Admin", "Manager", "Staff"), getCategories);
+router.get("/:id", allowRoles("Admin", "Manager", "Staff"), getCategoryById);
+router.post("/", allowRoles("Admin", "Manager"), validate(categorySchema), createCategory);
+router.put("/:id", allowRoles("Admin", "Manager"), validate(categorySchema), updateCategory);
+router.delete("/:id", allowRoles("Admin", "Manager"), deleteCategory);
 
 export default router;
